@@ -305,34 +305,39 @@ function saveServerNodeConfig() {
 
 function getCurrentUser() {
     const userStr = localStorage.getItem('lacasa_admin_user') || sessionStorage.getItem('lacasa_admin_user');
-    if (!userStr) return null;
+    const token = localStorage.getItem('lacasa_admin_token') || sessionStorage.getItem('lacasa_admin_token');
+    if (!userStr) {
+        return token ? { username: 'admin', role: 'admin' } : null;
+    }
     try {
-        return JSON.parse(userStr);
+        const parsed = JSON.parse(userStr);
+        const u = parsed.user || parsed.admin || parsed;
+        if (!u.username && typeof u === 'string') return { username: u, role: (u === 'admin' ? 'admin' : 'user') };
+        if (!u.role) u.role = (u.username === 'admin' ? 'admin' : 'user');
+        return u;
     } catch (_) {
-        return null;
+        return token ? { username: 'admin', role: 'admin' } : null;
     }
 }
 
 function isTerminalAuthenticated() {
     const token = localStorage.getItem('lacasa_admin_token') || sessionStorage.getItem('lacasa_admin_token');
-    const userStr = localStorage.getItem('lacasa_admin_user') || sessionStorage.getItem('lacasa_admin_user');
-    if (!token || !userStr) return false;
-
-    try {
-        const user = JSON.parse(userStr);
-        if (user.expires && user.expires < (Date.now() / 1000)) {
-            lockTerminal();
-            return false;
-        }
-        return true;
-    } catch (_) {
+    if (!token) return false;
+    const user = getCurrentUser();
+    if (user && user.expires && user.expires < (Date.now() / 1000)) {
+        lockTerminal();
         return false;
     }
+    return true;
 }
 
 function isAdminAuthenticated() {
     const user = getCurrentUser();
-    return Boolean(user && (user.role === 'admin' || user.username === 'admin'));
+    if (!user) {
+        const token = localStorage.getItem('lacasa_admin_token') || sessionStorage.getItem('lacasa_admin_token');
+        return Boolean(token);
+    }
+    return Boolean(user.role === 'admin' || user.username === 'admin');
 }
 
 function applyUserRolePermissions(user) {
@@ -2038,3 +2043,202 @@ function loadFromURL() {
     if (p) filters.payment = p;
     if (sort) filters.sort = sort;
 }
+
+// ==============================================================================
+// 12. Admin User Accounts Management System (Multi-User Dashboard)
+// ==============================================================================
+function initUserAccountsManagement() {
+    const openBtn = document.getElementById('adminUsersBtn');
+    const closeBtn = document.getElementById('closeUsersModalBtn');
+    const closeFooterBtn = document.getElementById('closeUsersModalFooterBtn');
+    const refreshBtn = document.getElementById('refreshUsersListBtn');
+    const createForm = document.getElementById('createUserForm');
+    const togglePwBtn = document.getElementById('toggleNewUserPwBtn');
+    const pwInput = document.getElementById('newUserPasswordInput');
+
+    if (openBtn) {
+        openBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            guardAdminAction(() => openUsersModal());
+        });
+    }
+    if (closeBtn) closeBtn.addEventListener('click', closeUsersModal);
+    if (closeFooterBtn) closeFooterBtn.addEventListener('click', closeUsersModal);
+    if (refreshBtn) refreshBtn.addEventListener('click', loadAndRenderUsersList);
+    if (createForm) createForm.addEventListener('submit', handleCreateUserSubmit);
+
+    if (togglePwBtn && pwInput) {
+        togglePwBtn.addEventListener('click', () => {
+            const icon = document.getElementById('toggleNewUserPwIcon');
+            if (pwInput.type === 'password') {
+                pwInput.type = 'text';
+                if (icon) icon.className = 'fa-solid fa-eye-slash';
+            } else {
+                pwInput.type = 'password';
+                if (icon) icon.className = 'fa-solid fa-eye';
+            }
+        });
+    }
+}
+
+function openUsersModal() {
+    const modal = document.getElementById('usersModal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    loadAndRenderUsersList();
+}
+
+function closeUsersModal() {
+    const modal = document.getElementById('usersModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function loadAndRenderUsersList() {
+    const container = document.getElementById('usersTableContainer');
+    const countEl = document.getElementById('usersListCount');
+    const badgeEl = document.getElementById('usersCountBadge');
+
+    if (!container) return;
+    container.innerHTML = '<div style="text-align: center; padding: 1.5rem; color: var(--text-muted);"><i class="fa-solid fa-circle-notch fa-spin"></i> Chargement des comptes...</div>';
+
+    try {
+        const endpoint = getApiEndpoint('/api/admin/users');
+        if (!endpoint) throw new Error('API non configurée');
+
+        const res = await fetch(endpoint, {
+            headers: { 'Accept': 'application/json', ...getAdminAuthHeader() }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        const users = data.users || [];
+
+        if (countEl) countEl.textContent = users.length;
+        if (badgeEl) badgeEl.textContent = users.length;
+
+        if (users.length === 0) {
+            container.innerHTML = '<div style="text-align: center; padding: 1.5rem; color: var(--text-muted);">Aucun compte utilisateur.</div>';
+            return;
+        }
+
+        let html = '';
+        users.forEach(u => {
+            const isAdmin = (u.role === 'admin');
+            const isPrimaryAdmin = (u.username === 'admin');
+            const dateStr = u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A';
+
+            html += `
+                <div class="user-item-row" data-username="${escapeHtml(u.username)}">
+                    <div class="user-item-left">
+                        <div class="user-avatar-circle ${isAdmin ? 'is-admin' : ''}">
+                            <i class="fa-solid ${isAdmin ? 'fa-crown' : 'fa-user'}"></i>
+                        </div>
+                        <div class="user-details">
+                            <div class="user-username-row">
+                                <span class="user-username">${escapeHtml(u.username)}</span>
+                                <span class="role-badge ${isAdmin ? 'role-admin' : 'role-user'}">${isAdmin ? 'ADMIN' : 'USER'}</span>
+                            </div>
+                            <span class="user-created-date">Créé le ${dateStr}</span>
+                        </div>
+                    </div>
+                    <div class="user-actions">
+                        <button type="button" class="btn-delete-user" ${isPrimaryAdmin ? 'disabled title="Compte principal non supprimable"' : `onclick="deleteUserAccount('${escapeHtml(u.username)}')"`}>
+                            <i class="fa-solid fa-trash"></i> <span>Supprimer</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+
+    } catch (err) {
+        console.error('loadAndRenderUsersList error:', err);
+        container.innerHTML = `<div style="text-align: center; padding: 1.5rem; color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> Impossible de charger les utilisateurs (${err.message}).</div>`;
+    }
+}
+
+async function handleCreateUserSubmit(e) {
+    e.preventDefault();
+    const usernameInput = document.getElementById('newUsernameInput');
+    const passwordInput = document.getElementById('newUserPasswordInput');
+    const roleSelect = document.getElementById('newUserRoleSelect');
+    const submitBtn = document.getElementById('createUserSubmitBtn');
+
+    const username = (usernameInput?.value || '').trim().toLowerCase();
+    const password = (passwordInput?.value || '').trim();
+    const role = roleSelect?.value || 'user';
+
+    if (!username || username.length < 3) {
+        showToast("Le nom d'utilisateur doit contenir au moins 3 caractères.", 'error');
+        return;
+    }
+    if (!password || password.length < 4) {
+        showToast("Le mot de passe doit contenir au moins 4 caractères.", 'error');
+        return;
+    }
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Création...';
+    }
+
+    try {
+        const endpoint = getApiEndpoint('/api/admin/users');
+        if (!endpoint) throw new Error('API non configurée');
+
+        const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...getAdminAuthHeader()
+            },
+            body: JSON.stringify({ username, password, role })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erreur lors de la création');
+
+        showToast(`Compte '${username}' créé avec succès !`, 'success');
+        if (usernameInput) usernameInput.value = '';
+        if (passwordInput) passwordInput.value = '';
+        loadAndRenderUsersList();
+
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Créer le compte';
+        }
+    }
+}
+
+async function deleteUserAccount(username) {
+    if (!confirm(`Êtes-vous sûr de vouloir supprimer définitivement le compte '${username}' ?`)) {
+        return;
+    }
+
+    try {
+        const endpoint = getApiEndpoint(`/api/admin/users/${encodeURIComponent(username)}`);
+        if (!endpoint) throw new Error('API non configurée');
+
+        const res = await fetch(endpoint, {
+            method: 'DELETE',
+            headers: {
+                'Accept': 'application/json',
+                ...getAdminAuthHeader()
+            }
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erreur lors de la suppression');
+
+        showToast(`Compte '${username}' supprimé avec succès.`, 'info');
+        loadAndRenderUsersList();
+
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+window.deleteUserAccount = deleteUserAccount;

@@ -1735,11 +1735,8 @@ function trackDiscoveredChat(title, handle, type) {
 
 // Live Sync
 async function triggerLiveSync() {
-    if (sourcesState.isSyncing) return;
-
-    if (serverNodeState.mode === 'cloud') {
-        showToast('Live bot scraping requires local silent server (./start.sh on PC)', 'info');
-        openServerNodeModal();
+    if (sourcesState.isSyncing) {
+        showToast('Synchronisation déjà en cours...', 'info');
         return;
     }
 
@@ -1747,28 +1744,35 @@ async function triggerLiveSync() {
     const syncSpin = document.getElementById('syncSpinIcon');
     if (syncSpin) syncSpin.classList.add('fa-spin');
 
-    showToast('Syncing all sources live…', 'info', 3000);
+    showToast('Synchronisation lancée...', 'info', 3000);
 
     try {
         const endpoint = getApiEndpoint('/api/sync');
+        if (!endpoint) throw new Error('API non configurée');
+
         const res = await fetch(endpoint, {
             method: 'POST',
-            headers: getAdminAuthHeader()
+            headers: {
+                'Accept': 'application/json',
+                ...getAdminAuthHeader()
+            }
         });
         const result = await res.json();
 
         if (result && result.success) {
-            showToast(`✓ Sync complete: ${result.total_products || 0} products from ${result.sources_synced || 0} sources!`, 'success');
-            await fetchData();
-            await loadSources();
+            showToast(result.message || 'Synchronisation lancée avec succès !', 'success');
+            setTimeout(fetchData, 3500);
+            setTimeout(loadSources, 3500);
         } else {
-            showToast(`Sync update: ${result?.message || 'Error syncing'}`, 'error');
+            showToast(`Statut : ${result?.message || 'Erreur'}`, 'error');
         }
     } catch (e) {
-        showToast(`Sync failed: ${e.message}`, 'error');
+        showToast(`Erreur : ${e.message}`, 'error');
     } finally {
-        sourcesState.isSyncing = false;
-        if (syncSpin) syncSpin.classList.remove('fa-spin');
+        setTimeout(() => {
+            sourcesState.isSyncing = false;
+            if (syncSpin) syncSpin.classList.remove('fa-spin');
+        }, 3000);
     }
 }
 

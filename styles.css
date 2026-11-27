@@ -2184,3 +2184,53 @@ label {
     font-size: 0.8rem;
     color: var(--text-primary);
 }
+
+
+/* ==============================================================================
+   Responsive Header & Generous Search Layout (Prevents Overflow & Squeezing)
+   ============================================================================== */
+.search-box {
+    position: relative;
+    flex: 1 1 280px;
+    min-width: 200px;
+    max-width: 460px;
+    display: flex;
+    align-items: center;
+}
+
+.search-box input {
+    width: 100%;
+    padding: 10px 38px 10px 38px;
+    font-size: 0.95rem;
+    box-sizing: border-box;
+}
+
+.action-pill-btn {
+    padding: 7px 11px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    gap: 6px;
+}
+
+@media (max-width: 1120px) {
+    .header {
+        padding: 12px 18px;
+    }
+    .header-inner {
+        flex-wrap: wrap !important;
+        row-gap: 12px !important;
+    }
+    .brand {
+        order: 1 !important;
+    }
+    .header-actions {
+        order: 2 !important;
+    }
+    .search-box {
+        order: 3 !important;
+        flex: 1 1 100% !important;
+        max-width: 100% !important;
+        min-width: 100% !important;
+        margin-top: 4px !important;
+    }
+}

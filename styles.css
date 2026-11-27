@@ -2234,3 +2234,26 @@ label {
         margin-top: 4px !important;
     }
 }
+
+
+/* ==============================================================================
+   Compact Icon-Only Header Actions on Mobile & Tablets (Zero Overflow)
+   ============================================================================== */
+@media (max-width: 900px) {
+    .header-actions {
+        gap: 6px !important;
+        flex-shrink: 1 !important;
+    }
+    .action-pill-btn {
+        padding: 7px 10px !important;
+    }
+    .action-pill-btn span:not(.count-badge):not(#nodeIndicatorDot) {
+        display: none !important;
+    }
+    .user-profile-badge span:not(.role-badge) {
+        display: none !important;
+    }
+    .user-profile-badge {
+        padding: 5px 8px !important;
+    }
+}

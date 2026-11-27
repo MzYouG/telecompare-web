@@ -25,7 +25,7 @@ let pendingAdminAction = null;
 // Server Node State (Connects directly to Private Backend API)
 const serverNodeState = {
     mode: 'api',
-    localUrl: localStorage.getItem('telecompare_custom_url') || '',
+    localUrl: localStorage.getItem('telecompare_custom_url') || 'https://beginner-vegetation-radar-paragraphs.trycloudflare.com',
     apiKey: localStorage.getItem('telecompare_api_key') || 'tc_sec_comparator_2026',
     isOnline: false
 };

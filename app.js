@@ -23,9 +23,18 @@ let hasInitializedDefaultExpand = false;
 let pendingAdminAction = null;
 
 // Server Node State (Connects directly to Private Backend API)
+const ACTIVE_DEFAULT_API_URL = 'https://beginner-vegetation-radar-paragraphs.trycloudflare.com';
+
+let savedUrl = localStorage.getItem('telecompare_custom_url') || '';
+// Automatically purge any old dead ngrok URL or set active Cloudflare Tunnel
+if (!savedUrl || savedUrl.includes('ngrok')) {
+    savedUrl = ACTIVE_DEFAULT_API_URL;
+    localStorage.setItem('telecompare_custom_url', ACTIVE_DEFAULT_API_URL);
+}
+
 const serverNodeState = {
     mode: 'api',
-    localUrl: localStorage.getItem('telecompare_custom_url') || 'https://beginner-vegetation-radar-paragraphs.trycloudflare.com',
+    localUrl: savedUrl,
     apiKey: localStorage.getItem('telecompare_api_key') || 'tc_sec_comparator_2026',
     isOnline: false
 };
@@ -183,7 +192,7 @@ async function checkServerHealth() {
         const res = await fetch(endpoint, {
             method: 'GET',
             headers: { 'Accept': 'application/json', ...getAdminAuthHeader() },
-            signal: AbortSignal.timeout(3000)
+            signal: AbortSignal.timeout(8000)
         });
         serverNodeState.isOnline = res.ok;
     } catch (_) {
